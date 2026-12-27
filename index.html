@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>系统状态</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --card: #141922;
+    --border: #1f2733;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --red: #f85149;
+    --track: #212a35;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 28px clamp(16px, 4vw, 48px);
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .brand {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    box-shadow: 0 0 0 3px rgba(63,185,80,.15);
+    transition: background .3s;
+  }
+  .dot.err { background: var(--red); box-shadow: 0 0 0 3px rgba(248,81,73,.15); }
+  .meta { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 1100px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 820px)  { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px)  { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color .2s;
+  }
+  .card.off { opacity: .45; }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .label { font-size: 13px; color: var(--muted); letter-spacing: .3px; }
+  .tag {
+    font-size: 11px; color: var(--muted);
+    background: var(--track); padding: 2px 8px; border-radius: 999px;
+  }
+  .value {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    line-height: 1;
+  }
+  .num {
+    font-size: 46px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.5px;
+  }
+  .unit { font-size: 16px; color: var(--muted); }
+  .bar {
+    height: 6px;
+    background: var(--track);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: var(--green);
+    transition: width .5s ease, background .4s;
+  }
+  .foot {
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">系统状态 <span class="dot" id="statusDot"></span></div>
+    <div class="meta"><span id="host">—</span> · <span id="clock">--:--:--</span></div>
+  </header>
+
+  <main class="grid">
+    <section class="card">
+      <div class="card-head"><span class="label">CPU 占用</span><span class="tag" id="cpuCores">—</span></div>
+      <div class="value"><span class="num" id="cpuPct">--</span><span class="unit">%</span></div>
+      <div class="bar"><div class="bar-fill" id="cpuBar"></div></div>
+      <div class="foot" id="cpuFoot">1s 采样</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">CPU 温度</span></div>
+      <div class="value"><span class="num" id="cpuTemp">--</span><span class="unit">°C</span></div>
+      <div class="bar"><div class="bar-fill" id="cpuTempBar"></div></div>
+      <div class="foot" id="cpuTempFoot">—</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><span class="label">内存占用</span></div>
+      <div class="value"><span class="num" id="memPct">--</span><span class="unit">%</span></div>
+      <div class="bar"><div class="bar-fill" id="memBar"></div></div>
+      <div class="foot" id="memFoot">等待数据…</div>
+    </section>
+
+    <section class="card" id="gpuUtilCard">
+      <div class="card-head"><span class="label">GPU 占用</span><span class="tag" id="gpuName">GPU</span></div>
+      <div class="value"><span class="num" id="gpuPct">--</span><span class="unit">%</span></div>
+      <div class="bar"><div class="bar-fill" id="gpuBar"></div></div>
+      <div class="foot" id="gpuFoot">等待数据…</div>
+    </section>
+
+    <section class="card" id="gpuTempCard">
+      <div class="card-head"><span class="label">GPU 温度</span></div>
+      <div class="value"><span class="num" id="gpuTemp">--</span><span class="unit">°C</span></div>
+      <div class="bar"><div class="bar-fill" id="gpuTempBar"></div></div>
+      <div class="foot" id="gpuTempFoot">—</div>
+    </section>
+
+    <section class="card" id="gpuMemCard">
+      <div class="card-head"><span class="label">GPU 显存</span></div>
+      <div class="value"><span class="num" id="gpuMemPct">--</span><span class="unit">%</span></div>
+      <div class="bar"><div class="bar-fill" id="gpuMemBar"></div></div>
+      <div class="foot" id="gpuMemFoot">等待数据…</div>
+    </section>
+
+    <section class="card" id="gpuPowerCard">
+      <div class="card-head"><span class="label">GPU 功耗</span></div>
+      <div class="value"><span class="num" id="gpuPower">--</span><span class="unit">W</span></div>
+      <div class="bar"><div class="bar-fill" id="gpuPowerBar"></div></div>
+      <div class="foot" id="gpuPowerFoot">等待数据…</div>
+    </section>
+  </main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function fmt(n) {
+    if (n === null || n === undefined || Number.isNaN(n)) return '--';
+    return String(Math.round(n * 10) / 10);
+  }
+  function gb(bytes) {
+    return (bytes / Math.pow(1024, 3)).toFixed(1) + ' GB';
+  }
+  function setBar(el, pct, color) {
+    el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    el.style.background = color;
+  }
+  function usageColor(p) { return p < 50 ? 'var(--green)' : p < 75 ? 'var(--yellow)' : 'var(--red)'; }
+  function tempColor(t) { return t < 60 ? 'var(--green)' : t < 80 ? 'var(--yellow)' : 'var(--red)'; }
+
+  function render(d) {
+    $('host').textContent = d.hostname || '—';
+
+    // CPU
+    $('cpuPct').textContent = fmt(d.cpu.percent);
+    $('cpuCores').textContent = d.cpu.cores ? d.cpu.cores + ' 线程' : '—';
+    setBar($('cpuBar'), d.cpu.percent, usageColor(d.cpu.percent));
+
+    // CPU 温度
+    const ct = d.cpu_temp;
+    $('cpuTemp').textContent = fmt(ct);
+    $('cpuTempFoot').textContent = ct === null ? '未检测到温度传感器' : 'k10temp';
+    setBar($('cpuTempBar'), ct === null ? 0 : ct, tempColor(ct === null ? 0 : ct));
+
+    // 内存
+    $('memPct').textContent = fmt(d.memory.percent);
+    $('memFoot').textContent = gb(d.memory.used) + ' / ' + gb(d.memory.total);
+    setBar($('memBar'), d.memory.percent, usageColor(d.memory.percent));
+
+    // GPU
+    const g = d.gpu;
+    const gpuCards = [$('gpuUtilCard'), $('gpuTempCard'), $('gpuMemCard'), $('gpuPowerCard')];
+    if (g) {
+      gpuCards.forEach(c => c.classList.remove('off'));
+      $('gpuName').textContent = g.name || 'GPU';
+
+      $('gpuPct').textContent = fmt(g.utilization);
+      $('gpuFoot').textContent = g.name || '';
+      setBar($('gpuBar'), g.utilization, usageColor(g.utilization));
+
+      $('gpuTemp').textContent = fmt(g.temperature);
+      $('gpuTempFoot').textContent = '正常';
+      setBar($('gpuTempBar'), g.temperature, tempColor(g.temperature));
+
+      $('gpuMemPct').textContent = fmt(g.memory_percent);
+      $('gpuMemFoot').textContent = (g.memory_used_mb/1024).toFixed(1) + ' / ' + (g.memory_total_mb/1024).toFixed(1) + ' GB';
+      setBar($('gpuMemBar'), g.memory_percent || 0, usageColor(g.memory_percent || 0));
+
+      $('gpuPower').textContent = fmt(g.power_draw_w);
+      $('gpuPowerFoot').textContent = g.power_limit_w ? '上限 ' + fmt(g.power_limit_w) + ' W' : '上限未知';
+      setBar($('gpuPowerBar'), g.power_percent || 0, usageColor(g.power_percent || 0));
+    } else {
+      gpuCards.forEach(c => c.classList.add('off'));
+      ['gpuPct','gpuTemp','gpuMemPct','gpuPower'].forEach(id => $(id).textContent = '--');
+      ['gpuBar','gpuTempBar','gpuMemBar','gpuPowerBar'].forEach(id => setBar($(id), 0, 'var(--track)'));
+      $('gpuFoot').textContent = 'GPU 不可用';
+      $('gpuTempFoot').textContent = '';
+      $('gpuMemFoot').textContent = '驱动未就绪';
+      $('gpuPowerFoot').textContent = '';
+    }
+  }
+
+  function clock() {
+    const t = new Date();
+    $('clock').textContent = t.toLocaleTimeString('zh-CN', { hour12: false });
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch('/api/stats');
+      if (!r.ok) throw new Error(r.status);
+      render(await r.json());
+      $('statusDot').classList.remove('err');
+    } catch (e) {
+      $('statusDot').classList.add('err');
+    }
+    clock();
+  }
+
+  refresh();
+  setInterval(refresh, 1000);
+</script>
+</body>
+</html>
